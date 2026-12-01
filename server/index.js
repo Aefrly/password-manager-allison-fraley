@@ -3,7 +3,7 @@ const express = require("express");
 const { sequelize, Website, Credential } = require("./models");
 const { createApiRouter } = require("./api-routes");
 
-const HOST = process.env.HOST || "127.0.0.1";
+const HOST = process.env.HOST || (process.env.PORT ? "0.0.0.0" : "127.0.0.1");
 const PORT = Number(process.env.PORT || 3000);
 
 async function migrateCredentialStorage(database = sequelize, credentialModel = Credential) {

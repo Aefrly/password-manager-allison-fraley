@@ -89,7 +89,7 @@ SQLite database
 - **Relational model:** Each credential belongs to one website; a website can have multiple credentials.
 - **Local-first storage:** SQLite keeps setup simple and avoids requiring an external database service.
 - **Plaintext credential storage:** Passwords are stored directly in SQLite without encryption or a key. This is only appropriate for non-sensitive demo data.
-- **Same-origin serving:** Express serves both the frontend and API, and the browser uses relative API paths so it works behind a hosted domain as well as locally. The server binds to `127.0.0.1` by default; Render sets `HOST=0.0.0.0`.
+- **Same-origin serving:** Express serves both the frontend and API, and the browser uses relative API paths so it works behind a hosted domain as well as locally. The server binds to `127.0.0.1` by default and binds to `0.0.0.0` when a deployment provides `PORT`; `HOST` can override either value.
 - **Safe text rendering:** User-entered names and usernames are rendered as text rather than HTML.
 
 ## API
