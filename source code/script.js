@@ -54,20 +54,72 @@ function renderCredentialCard(credential, websiteName) {
     passwordInput.className = "form-control";
     passwordInput.type = "password";
     passwordInput.value = credential.password;
-    passwordInput.readOnly = true;
+    passwordInput.required = !credential.password;
     passwordLabel.append(passwordInput);
 
-    const togglePasswordButton = document.createElement("button");
-    togglePasswordButton.className = "btn btn-outline-secondary btn-sm mt-2";
-    togglePasswordButton.type = "button";
-    togglePasswordButton.textContent = "Show password";
-    togglePasswordButton.addEventListener("click", () => {
-        const shouldShowPassword = passwordInput.type === "password";
-        passwordInput.type = shouldShowPassword ? "text" : "password";
-        togglePasswordButton.textContent = shouldShowPassword ? "Hide password" : "Show password";
-    });
+    if (credential.password) {
+        passwordInput.readOnly = true;
+        const togglePasswordButton = document.createElement("button");
+        togglePasswordButton.className = "btn btn-outline-secondary btn-sm mt-2";
+        togglePasswordButton.type = "button";
+        togglePasswordButton.textContent = "Show password";
+        togglePasswordButton.addEventListener("click", () => {
+            const shouldShowPassword = passwordInput.type === "password";
+            passwordInput.type = shouldShowPassword ? "text" : "password";
+            togglePasswordButton.textContent = shouldShowPassword ? "Hide password" : "Show password";
+        });
+        body.append(heading, username, passwordLabel, togglePasswordButton);
+    } else {
+        const status = document.createElement("p");
+        status.className = "mb-2";
+        status.textContent = "Password needs to be re-entered.";
 
-    body.append(heading, username, passwordLabel, togglePasswordButton);
+        const form = document.createElement("form");
+        const saveButton = document.createElement("button");
+        saveButton.className = "btn btn-success mt-2";
+        saveButton.type = "submit";
+        saveButton.textContent = "Save password";
+
+        form.append(passwordLabel, saveButton);
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (!form.reportValidity()) {
+                return;
+            }
+
+            saveButton.disabled = true;
+            try {
+                const updated = await apiService.updateCredential({
+                    id: credential.id,
+                    username: credential.username,
+                    password: passwordInput.value
+                });
+                passwordInput.value = updated.password;
+                passwordInput.readOnly = true;
+                status.textContent = "Password saved.";
+                form.remove();
+
+                const togglePasswordButton = document.createElement("button");
+                togglePasswordButton.className = "btn btn-outline-secondary btn-sm mt-2";
+                togglePasswordButton.type = "button";
+                togglePasswordButton.textContent = "Show password";
+                togglePasswordButton.addEventListener("click", () => {
+                    const shouldShowPassword = passwordInput.type === "password";
+                    passwordInput.type = shouldShowPassword ? "text" : "password";
+                    togglePasswordButton.textContent = shouldShowPassword ? "Hide password" : "Show password";
+                });
+                status.after(passwordLabel);
+                passwordLabel.after(togglePasswordButton);
+            } catch (error) {
+                status.textContent = `Unable to save password: ${error.message}`;
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+
+        body.append(heading, username, status, form);
+    }
+
     card.append(body);
     savedCredentials.append(card);
 }

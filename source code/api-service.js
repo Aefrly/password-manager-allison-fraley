@@ -100,7 +100,39 @@ async function createCredential(credentialData) {
     }
 }
 
-const apiService = { fetchWebsites, fetchCredentials, createWebsite, createCredential };
+async function updateCredential(credentialData) {
+    try {
+        if (!credentialData || typeof credentialData !== "object" || !credentialData.id) {
+            throw new Error("Credential ID is required");
+        }
+        if (typeof credentialData.username !== "string" || !credentialData.username.trim()) {
+            throw new Error("Username or email is required");
+        }
+        if (typeof credentialData.password !== "string" || !credentialData.password) {
+            throw new Error("Password is required");
+        }
+
+        const response = await fetch(`${API_BASE_URL}/credentials/${encodeURIComponent(credentialData.id)}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                username: credentialData.username.trim(),
+                password: credentialData.password
+            })
+        });
+        if (!response.ok) {
+            throw new Error("Failed to update credentials");
+        }
+        return await response.json();
+    } catch (error) {
+        console.error("Error updating credentials:", error);
+        throw error;
+    }
+}
+
+const apiService = { fetchWebsites, fetchCredentials, createWebsite, createCredential, updateCredential };
 
 if (typeof window !== "undefined") {
     window.apiService = apiService;

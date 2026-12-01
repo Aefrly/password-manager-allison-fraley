@@ -1,53 +1,9 @@
-const crypto = require("node:crypto");
 const express = require("express");
 
-function getEncryptionKey(value = process.env.CREDENTIALS_ENCRYPTION_KEY) {
-    if (typeof value !== "string" || !/^[0-9a-f]{64}$/i.test(value)) {
-        throw new Error("CREDENTIALS_ENCRYPTION_KEY must be a 64-character hexadecimal key");
-    }
-    return Buffer.from(value, "hex");
-}
-
-// Encrypts a password using AES-256-GCM 
-function encryptPassword(password, key) {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-    const ciphertext = Buffer.concat([
-        cipher.update(password, "utf8"),
-        cipher.final()
-    ]);
-
-    return {
-        passwordCiphertext: ciphertext.toString("base64"),
-        passwordIv: iv.toString("base64"),
-        passwordAuthTag: cipher.getAuthTag().toString("base64")
-    };
-}
-
-// Decrypts a password using AES-256-GCM
-function decryptPassword(credential, key) {
-    const decipher = crypto.createDecipheriv(
-        "aes-256-gcm",
-        key,
-        Buffer.from(credential.passwordIv, "base64")
-    );
-    decipher.setAuthTag(Buffer.from(credential.passwordAuthTag, "base64"));
-    return Buffer.concat([
-        decipher.update(Buffer.from(credential.passwordCiphertext, "base64")),
-        decipher.final()
-    ]).toString("utf8");
-}
-
-// Creates an Express router for the API routes, using the provided models and encryption key
-function createApiRouter({ Website, Credential, encryptionKey }) {
+// Creates an Express router for the API routes
+function createApiRouter({ Website, Credential }) {
     if (!Website || !Credential) {
         throw new Error("Website and Credential models are required");
-    }
-    const key = Buffer.isBuffer(encryptionKey)
-        ? encryptionKey
-        : getEncryptionKey(encryptionKey);
-    if (key.length !== 32) {
-        throw new Error("The credential encryption key must be 32 bytes");
     }
 
     const router = express.Router();
@@ -86,9 +42,7 @@ function createApiRouter({ Website, Credential, encryptionKey }) {
                 "id",
                 "websiteId",
                 "username",
-                "passwordCiphertext",
-                "passwordIv",
-                "passwordAuthTag"
+                "password"
             ],
             include: [{
                 model: Website,
@@ -107,7 +61,7 @@ function createApiRouter({ Website, Credential, encryptionKey }) {
                 websiteId: record.websiteId,
                 websiteName: record.website.name,
                 username: record.username,
-                password: decryptPassword(record, key)
+                password: record.password
             };
         }));
     });
@@ -136,11 +90,10 @@ function createApiRouter({ Website, Credential, encryptionKey }) {
             return response.status(404).json({ error: "Website not found" });
         }
 
-        const encryptedPassword = encryptPassword(password, key);
         const credential = await Credential.create({
             websiteId,
             username: username.trim(),
-            ...encryptedPassword
+            password
         });
 
         response.status(201).json({
@@ -151,12 +104,35 @@ function createApiRouter({ Website, Credential, encryptionKey }) {
         });
     });
 
+    router.put("/credentials/:id", async (request, response) => {
+        const { username, password } = request.body || {};
+        if (typeof username !== "string" || !username.trim()) {
+            return response.status(400).json({ error: "Username or email is required" });
+        }
+        if (typeof password !== "string" || !password) {
+            return response.status(400).json({ error: "Password is required" });
+        }
+
+        const credential = await Credential.findByPk(request.params.id);
+        if (!credential) {
+            return response.status(404).json({ error: "Credential not found" });
+        }
+
+        credential.username = username.trim();
+        credential.password = password;
+        await credential.save();
+
+        response.json({
+            id: credential.id,
+            websiteId: credential.websiteId,
+            username: credential.username,
+            password: credential.password
+        });
+    });
+
     return router;
 }
 
 module.exports = {
-    createApiRouter,
-    decryptPassword,
-    encryptPassword,
-    getEncryptionKey
+    createApiRouter
 };

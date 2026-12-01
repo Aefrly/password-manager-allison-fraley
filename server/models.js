@@ -22,23 +22,14 @@ const Website = sequelize.define("Website", {
     }
 });
 
-// Defines the Credential model with username and encrypted password fields
+// Defines the Credential model with username and password fields
 const Credential = sequelize.define("Credential", {
     username: {
         type: DataTypes.STRING,
         allowNull: false
     },
-    // Store encrypted password parts, not the plaintext password.
-    passwordCiphertext: {
+    password: {
         type: DataTypes.TEXT,
-        allowNull: false
-    },
-    passwordIv: {
-        type: DataTypes.STRING,
-        allowNull: false
-    },
-    passwordAuthTag: {
-        type: DataTypes.STRING,
         allowNull: false
     }
 });
