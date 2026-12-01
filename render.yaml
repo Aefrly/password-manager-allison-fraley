@@ -8,5 +8,3 @@ services:
     envVars:
       - key: HOST
         value: 0.0.0.0
-      - key: CREDENTIALS_ENCRYPTION_KEY
-        generateValue: true

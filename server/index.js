@@ -1,50 +1,69 @@
 const path = require("node:path");
-const fs = require("node:fs");
 const express = require("express");
 const { sequelize, Website, Credential } = require("./models");
-const { createApiRouter, getEncryptionKey } = require("./api-routes");
+const { createApiRouter } = require("./api-routes");
 
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 3000);
-const ENV_FILE = path.join(__dirname, "..", "documentation", ".env");
 
-// Loads environment variables from the .env file
-function loadEnvironmentFile(filePath) {
-    if (!fs.existsSync(filePath)) {
+async function migrateCredentialStorage(database = sequelize, credentialModel = Credential) {
+    const queryInterface = database.getQueryInterface();
+    const tables = await queryInterface.showAllTables();
+    const hasCredentialsTable = tables.some((table) =>
+        (typeof table === "string" ? table : table.tableName || table.name) === "Credentials"
+    );
+    if (!hasCredentialsTable) {
         return;
     }
 
-    const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
-    lines.forEach((line) => {
-        const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-        if (!match || process.env[match[1]] !== undefined) {
-            return;
+    const columns = await queryInterface.describeTable("Credentials");
+    const legacyColumns = ["passwordCiphertext", "passwordIv", "passwordAuthTag"];
+    const hasLegacyColumns = legacyColumns.some((column) => columns[column]);
+    if (!hasLegacyColumns) {
+        return;
+    }
+
+    const transaction = await database.transaction();
+    try {
+        if (!columns.password) {
+            await queryInterface.addColumn("Credentials", "password", {
+                type: credentialModel.rawAttributes.password.type,
+                allowNull: true,
+                transaction
+            });
+            await database.query('UPDATE "Credentials" SET "password" = \'\'', { transaction });
+        } else {
+            await database.query('UPDATE "Credentials" SET "password" = \'\' WHERE "password" IS NULL', {
+                transaction
+            });
         }
 
-        let value = match[2];
-        if (
-            value.length >= 2 &&
-            ((value.startsWith("\"") && value.endsWith("\"")) ||
-                (value.startsWith("'") && value.endsWith("'")))
-        ) {
-            value = value.slice(1, -1);
-        } else {
-            value = value.replace(/\s+#.*$/, "");
+        for (const column of legacyColumns) {
+            if (columns[column]) {
+                await queryInterface.removeColumn("Credentials", column, { transaction });
+            }
         }
-        process.env[match[1]] = value;
-    });
+
+        await queryInterface.changeColumn("Credentials", "password", {
+            type: credentialModel.rawAttributes.password.type,
+            allowNull: false
+        }, { transaction });
+        await transaction.commit();
+    } catch (error) {
+        await transaction.rollback();
+        throw error;
+    }
 }
 
-// Starts the Express server, loading environment variables, authenticating the database, and setting up routes
+// Starts the Express server, migrating the database, and setting up routes
 async function startServer() {
-    loadEnvironmentFile(ENV_FILE);
-    const encryptionKey = getEncryptionKey();
     await sequelize.authenticate();
+    await migrateCredentialStorage();
     await sequelize.sync();
 
     const app = express();
     app.use(express.json({ limit: "32kb" }));
-    app.use("/api", createApiRouter({ Website, Credential, encryptionKey }));
+    app.use("/api", createApiRouter({ Website, Credential }));
     app.use(express.static(path.join(__dirname, "..", "source code")));
     app.use((error, request, response, next) => {
         if (response.headersSent) {
@@ -66,4 +85,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { startServer };
+module.exports = { migrateCredentialStorage, startServer };

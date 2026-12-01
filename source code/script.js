@@ -25,6 +25,7 @@ function renderWebsiteLink(website) {
 function renderCredentialCard(credential, websiteName) {
     if (
         !credential ||
+        (credential.id === undefined || credential.id === null) ||
         typeof credential.username !== "string" ||
         typeof credential.password !== "string" ||
         typeof websiteName !== "string"
@@ -57,18 +58,129 @@ function renderCredentialCard(credential, websiteName) {
     passwordInput.readOnly = true;
     passwordLabel.append(passwordInput);
 
-    const togglePasswordButton = document.createElement("button");
-    togglePasswordButton.className = "btn btn-outline-secondary btn-sm mt-2";
-    togglePasswordButton.type = "button";
-    togglePasswordButton.textContent = "Show password";
-    togglePasswordButton.addEventListener("click", () => {
+    const status = document.createElement("p");
+    status.className = "mb-2";
+    status.setAttribute("role", "status");
+    if (!credential.password) {
+        status.textContent = "Password needs to be re-entered.";
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "d-flex flex-wrap gap-2 mt-2";
+
+    const showPasswordButton = document.createElement("button");
+    showPasswordButton.className = "btn btn-outline-secondary btn-sm";
+    showPasswordButton.type = "button";
+    showPasswordButton.textContent = "Show password";
+    showPasswordButton.hidden = !credential.password;
+    showPasswordButton.addEventListener("click", () => {
         const shouldShowPassword = passwordInput.type === "password";
         passwordInput.type = shouldShowPassword ? "text" : "password";
-        togglePasswordButton.textContent = shouldShowPassword ? "Hide password" : "Show password";
+        showPasswordButton.textContent = shouldShowPassword ? "Hide password" : "Show password";
     });
 
-    body.append(heading, username, passwordLabel, togglePasswordButton);
+    const editPasswordButton = document.createElement("button");
+    editPasswordButton.className = "btn btn-outline-primary btn-sm";
+    editPasswordButton.type = "button";
+    editPasswordButton.textContent = "Edit password";
+
+    const deletePasswordButton = document.createElement("button");
+    deletePasswordButton.className = "btn btn-outline-danger btn-sm";
+    deletePasswordButton.type = "button";
+    deletePasswordButton.textContent = "Delete password";
+
+    const editForm = document.createElement("form");
+    editForm.className = "mt-3";
+    editForm.hidden = Boolean(credential.password);
+
+    const editPasswordLabel = document.createElement("label");
+    editPasswordLabel.className = "form-label";
+    editPasswordLabel.textContent = "New password";
+
+    const editPasswordInput = document.createElement("input");
+    editPasswordInput.className = "form-control";
+    editPasswordInput.type = "password";
+    editPasswordInput.autocomplete = "new-password";
+    editPasswordInput.required = true;
+    editPasswordLabel.append(editPasswordInput);
+
+    const savePasswordButton = document.createElement("button");
+    savePasswordButton.className = "btn btn-success btn-sm mt-2 me-2";
+    savePasswordButton.type = "submit";
+    savePasswordButton.textContent = credential.password ? "Save changes" : "Save password";
+
+    const cancelEditButton = document.createElement("button");
+    cancelEditButton.className = "btn btn-outline-secondary btn-sm mt-2";
+    cancelEditButton.type = "button";
+    cancelEditButton.textContent = "Cancel";
+    cancelEditButton.addEventListener("click", () => {
+        editPasswordInput.value = "";
+        editForm.hidden = true;
+        status.textContent = credential.password ? "" : "Password needs to be re-entered.";
+    });
+
+    editForm.append(editPasswordLabel, savePasswordButton, cancelEditButton);
+    editForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!editForm.reportValidity()) {
+            return;
+        }
+
+        savePasswordButton.disabled = true;
+        editPasswordButton.disabled = true;
+        deletePasswordButton.disabled = true;
+        try {
+            const updated = await apiService.updateCredential({
+                id: credential.id,
+                username: credential.username,
+                password: editPasswordInput.value
+            });
+            credential.password = updated.password;
+            passwordInput.value = updated.password;
+            passwordInput.type = "password";
+            showPasswordButton.hidden = false;
+            showPasswordButton.textContent = "Show password";
+            savePasswordButton.textContent = "Save changes";
+            editPasswordInput.value = "";
+            editForm.hidden = true;
+            status.textContent = "Password saved.";
+        } catch (error) {
+            status.textContent = `Unable to save password: ${error.message}`;
+        } finally {
+            savePasswordButton.disabled = false;
+            editPasswordButton.disabled = false;
+            deletePasswordButton.disabled = false;
+        }
+    });
+
+    editPasswordButton.addEventListener("click", () => {
+        editPasswordInput.value = "";
+        editForm.hidden = false;
+        editPasswordInput.focus();
+    });
+
+    deletePasswordButton.addEventListener("click", async () => {
+        if (!window.confirm(`Delete the saved username and password for ${websiteName}?`)) {
+            return;
+        }
+
+        editPasswordButton.disabled = true;
+        deletePasswordButton.disabled = true;
+        try {
+            await apiService.deleteCredential(credential.id);
+            card.remove();
+            credentialListStatus.textContent = `Saved information for ${websiteName} was deleted.`;
+        } catch (error) {
+            status.textContent = `Unable to delete password: ${error.message}`;
+            editPasswordButton.disabled = false;
+            deletePasswordButton.disabled = false;
+        }
+    });
+
+    actions.append(showPasswordButton, editPasswordButton, deletePasswordButton);
+
     card.append(body);
+    body.append(heading, username, passwordLabel, status, actions, editForm);
     savedCredentials.append(card);
 }
 
@@ -128,13 +240,13 @@ function renderCredentialPrompt(website) {
 
         saveButton.disabled = true;
         try {
-            await apiService.createCredential({
+            const credential = await apiService.createCredential({
                 websiteId: website.id,
                 username: usernameInput.value,
                 password: passwordInput.value
             });
             renderCredentialCard({
-                username: usernameInput.value,
+                ...credential,
                 password: passwordInput.value
             }, website.name);
             prompt.remove();
