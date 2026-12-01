@@ -53,7 +53,8 @@ The server creates or updates `server/password-manager.sqlite` on startup. Exist
 2. Enter a name and a URL beginning with `http://` or `https://`, then submit.
 3. Enter a username/email and password in the prompt for that website and choose **Save information**.
 4. On the saved credential card, select **Show password** to reveal the password or **Hide password** to conceal it.
-5. Select the website's **Open ...** link to open it in a new tab.
+5. Select **Edit password** to replace the saved password, or **Delete password** to remove the saved username and password for that website.
+6. Select the website's **Open ...** link to open it in a new tab.
 
 ## Architecture
 
@@ -80,7 +81,6 @@ SQLite database
 | `server/index.js` | Migrates existing credential storage, initializes Sequelize, starts Express, and serves the frontend and API. The host and port can be configured through `HOST` and `PORT`. |
 | `server/api-routes.js` | Validates website and credential requests and serves stored credentials. |
 | `server/models.js` | Defines the Sequelize `Website` and `Credential` models and their one-to-many relationship. |
-| `tests/` | Jest tests for API-service behavior and migration of legacy credential storage. |
 
 ### Design patterns and decisions
 
@@ -103,16 +103,9 @@ Base URL: `/api` on the same origin as the app (locally, `http://127.0.0.1:3000/
 | `GET` | `/credentials` | Return saved credentials, including plaintext passwords. |
 | `POST` | `/credentials` | Create a credential. Body: `{"websiteId":1,"username":"name","password":"secret"}` |
 | `PUT` | `/credentials/:id` | Update a credential's username and password. |
+| `DELETE` | `/credentials/:id` | Delete a credential's username and password. |
 
 The API has no authentication, and passwords are stored as plaintext. **Do not use the Render deployment with real or sensitive credentials.** It is an unauthenticated public demo; implementing and reviewing authentication and transport security is required before using it for private data. Render's local filesystem is also ephemeral by default, so data may not persist across restarts or redeploys.
-
-## Tests
-
-Run the Jest suite:
-
-```sh
-npm test
-```
 
 ## Troubleshooting
 
@@ -126,7 +119,6 @@ npm test
 ## Known limitations
 
 - No user accounts, sign-in, authorization, or master-password workflow.
-- Credentials cannot currently be deleted through the interface.
 - Passwords are stored unencrypted and are visible to anyone with database access.
 - The API has no authentication, so it is unsafe for shared hosting or real credentials.
 - SQLite on Render's default filesystem is ephemeral; hosted data is not durable without configuring persistent storage.
@@ -137,7 +129,7 @@ npm test
 
 - Add authentication and protect credential endpoints.
 - Add password encryption and secure key management before storing real credentials.
-- Add edit and delete operations for websites and credentials.
+- Add edit and delete operations for websites.
 - Make the API URL configurable and add backend/browser integration tests.
 - Capture and document the running UI using non-sensitive sample data.
 - Revisit deployment only after designing a secure multi-user and transport-security model.

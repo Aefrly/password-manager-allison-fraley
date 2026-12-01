@@ -132,7 +132,32 @@ async function updateCredential(credentialData) {
     }
 }
 
-const apiService = { fetchWebsites, fetchCredentials, createWebsite, createCredential, updateCredential };
+async function deleteCredential(credentialId) {
+    try {
+        if (credentialId === undefined || credentialId === null || credentialId === "") {
+            throw new Error("Credential ID is required");
+        }
+
+        const response = await fetch(`${API_BASE_URL}/credentials/${encodeURIComponent(credentialId)}`, {
+            method: "DELETE"
+        });
+        if (!response.ok) {
+            throw new Error("Failed to delete credentials");
+        }
+    } catch (error) {
+        console.error("Error deleting credentials:", error);
+        throw error;
+    }
+}
+
+const apiService = {
+    fetchWebsites,
+    fetchCredentials,
+    createWebsite,
+    createCredential,
+    updateCredential,
+    deleteCredential
+};
 
 if (typeof window !== "undefined") {
     window.apiService = apiService;

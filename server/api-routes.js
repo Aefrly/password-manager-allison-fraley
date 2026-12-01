@@ -130,6 +130,16 @@ function createApiRouter({ Website, Credential }) {
         });
     });
 
+    router.delete("/credentials/:id", async (request, response) => {
+        const credential = await Credential.findByPk(request.params.id);
+        if (!credential) {
+            return response.status(404).json({ error: "Credential not found" });
+        }
+
+        await credential.destroy();
+        response.status(204).end();
+    });
+
     return router;
 }
 
