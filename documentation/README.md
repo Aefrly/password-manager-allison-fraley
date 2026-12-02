@@ -6,7 +6,8 @@ OpenSesame is a locally hosted demo for saving website links and their associate
 
 ## Project status
 
-- **Deployment:** A Render web-service configuration is provided in `render.yaml`. The app is a demo only; do not enter real credentials.
+- **Production demo:** [OpenSesame](https://password-manager-zdzz.onrender.com)
+- **Deployment:** Render configuration is maintained in `render.yaml`. This is a demo only; do not enter real credentials.
 - **Repository:** [Aefrly/password-manager-allison-fraley](https://github.com/Aefrly/password-manager-allison-fraley)
 
 ## What it does
@@ -46,6 +47,18 @@ OpenSesame is a locally hosted demo for saving website links and their associate
 4. Visit [http://127.0.0.1:3000](http://127.0.0.1:3000). Keep the server running while using the app; press `Ctrl+C` in its terminal to stop it.
 
 The server creates or updates `server/password-manager.sqlite` on startup. Existing encrypted credential records keep their usernames but their passwords are cleared during the one-time schema migration; re-enter those passwords using the prompt shown on each affected card. Do not open `source code/index.html` directly from the filesystem; the app needs the server API.
+
+## Deploy to Render
+
+The Render Blueprint configuration is in `render.yaml`. To deploy or recreate the service:
+
+1. Push the changes to the GitHub branch you want Render to deploy.
+2. In Render, create a Blueprint from this repository, or configure a Web Service with the settings below.
+3. Use `npm_config_build_from_source=true npm ci` as the build command and `npm start` as the start command.
+4. Set `HOST` to `0.0.0.0` if configuring the service manually. Render supplies `PORT`; no encryption-key environment variable is needed.
+5. Once the service is live, open the [production demo](https://password-manager-zdzz.onrender.com).
+
+SQLite data on Render's default filesystem is ephemeral and may be lost when the service restarts or is recreated. The app stores passwords as plaintext, so use only non-sensitive demo data.
 
 ## How to use
 
@@ -95,7 +108,7 @@ SQLite database
 
 ## API
 
-Base URL: `/api` on the same origin as the app (locally, `http://127.0.0.1:3000/api`).
+Base URL: `/api` on the same origin as the app (locally, `http://127.0.0.1:3000/api`; production, `https://password-manager-zdzz.onrender.com/api`).
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
@@ -124,7 +137,6 @@ The API has no authentication, and passwords are stored as plaintext. **Do not u
 - The API has no authentication, so it is unsafe for shared hosting or real credentials.
 - SQLite on Render's default filesystem is ephemeral; hosted data is not durable without configuring persistent storage.
 - Bootstrap depends on a third-party CDN.
-- No production deployment or application screenshots are currently provided.
 
 ## Possible future enhancements
 
