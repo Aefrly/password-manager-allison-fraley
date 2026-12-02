@@ -55,25 +55,32 @@ async function migrateCredentialStorage(database = sequelize, credentialModel = 
     }
 }
 
-// Starts the Express server, migrating the database, and setting up routes
-async function startServer() {
-    await sequelize.authenticate();
-    await migrateCredentialStorage();
-    await sequelize.sync();
-
+function createApp(websiteModel = Website, credentialModel = Credential) {
     const app = express();
     app.use(express.json({ limit: "32kb" }));
-    app.use("/api", createApiRouter({ Website, Credential }));
+    app.use("/api", createApiRouter({ Website: websiteModel, Credential: credentialModel }));
     app.use("/images", express.static(path.join(__dirname, "..", "images")));
     app.use(express.static(path.join(__dirname, "..", "source code")));
     app.use((error, request, response, next) => {
         if (response.headersSent) {
             return next(error);
         }
+        if (error.type === "entity.parse.failed") {
+            return response.status(400).json({ error: "Request body must be valid JSON" });
+        }
         console.error("API request failed:", error.message);
         return response.status(500).json({ error: "Internal server error" });
     });
+    return app;
+}
 
+// Starts the Express server, migrating the database, and setting up routes
+async function startServer() {
+    await sequelize.authenticate();
+    await migrateCredentialStorage();
+    await sequelize.sync();
+
+    const app = createApp();
     app.listen(PORT, HOST, () => {
         console.log(`OpenSesame server listening at http://${HOST}:${PORT}`);
     });
@@ -86,4 +93,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { migrateCredentialStorage, startServer };
+module.exports = { createApp, migrateCredentialStorage, startServer };

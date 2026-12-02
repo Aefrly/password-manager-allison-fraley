@@ -121,7 +121,19 @@ Base URL: `/api` on the same origin as the app (locally, `http://127.0.0.1:3000/
 
 The API has no authentication, and passwords are stored as plaintext. **Do not use the Render deployment with real or sensitive credentials.** It is an unauthenticated public demo; implementing and reviewing authentication and transport security is required before using it for private data. Render's local filesystem is also ephemeral by default, so data may not persist across restarts or redeploys.
 
+## Tests
+
+Run the unit, API integration, and database migration tests from the repository root:
+
+```sh
+npm test
+```
+
+The integration and migration tests use an in-memory SQLite database and do not modify the app's local or deployed database. See the [troubleshooting guide](./TROUBLESHOOTING.md) for test and deployment diagnostics.
+
 ## Troubleshooting
+
+For detailed steps to diagnose test failures, API errors, SQLite issues, and Render deployment problems, see the [troubleshooting guide](./TROUBLESHOOTING.md).
 
 | Problem | What to check |
 | --- | --- |

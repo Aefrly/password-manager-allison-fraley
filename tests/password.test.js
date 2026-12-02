@@ -3,7 +3,9 @@ const {
     fetchWebsites,
     fetchCredentials,
     createWebsite,
-    createCredential
+    createCredential,
+    updateCredential,
+    deleteCredential
 } = require("../source code/api-service.js");
 
 describe("API service", () => {
@@ -114,6 +116,78 @@ describe("API service", () => {
             username: "user@example.com",
             password: "secret"
         })).rejects.toThrow("Failed to save credentials");
+    });
+
+    test("updates credentials through the API", async () => {
+        const updatedCredential = {
+            id: 2,
+            websiteId: 1,
+            username: "user@example.com",
+            password: "new-secret"
+        };
+        global.fetch.mockResolvedValue({
+            ok: true,
+            json: jest.fn().mockResolvedValue(updatedCredential)
+        });
+
+        await expect(updateCredential({
+            id: 2,
+            username: " user@example.com ",
+            password: "new-secret"
+        })).resolves.toEqual(updatedCredential);
+        expect(global.fetch).toHaveBeenCalledWith("/api/credentials/2", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                username: "user@example.com",
+                password: "new-secret"
+            })
+        });
+    });
+
+    test("rejects invalid credential updates without sending a request", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => {});
+
+        await expect(updateCredential({
+            id: 2,
+            username: "user@example.com",
+            password: ""
+        })).rejects.toThrow("Password is required");
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test("rejects unsuccessful credential update responses", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => {});
+        global.fetch.mockResolvedValue({ ok: false });
+
+        await expect(updateCredential({
+            id: 2,
+            username: "user@example.com",
+            password: "new-secret"
+        })).rejects.toThrow("Failed to update credentials");
+    });
+
+    test("deletes credentials through the API", async () => {
+        global.fetch.mockResolvedValue({ ok: true, status: 204 });
+
+        await expect(deleteCredential(2)).resolves.toBeUndefined();
+        expect(global.fetch).toHaveBeenCalledWith("/api/credentials/2", {
+            method: "DELETE"
+        });
+    });
+
+    test("rejects missing credential IDs without sending a delete request", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => {});
+
+        await expect(deleteCredential("")).rejects.toThrow("Credential ID is required");
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test("rejects unsuccessful credential delete responses", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => {});
+        global.fetch.mockResolvedValue({ ok: false });
+
+        await expect(deleteCredential(2)).rejects.toThrow("Failed to delete credentials");
     });
 
     //tests to handle missing credential data without sending a request
