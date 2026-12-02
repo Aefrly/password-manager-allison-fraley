@@ -1,5 +1,5 @@
 //DATABASE LAYER
-const path = require("node:path");
+const path = require("path");
 const { Sequelize, DataTypes } = require("sequelize");
 
 // Initializes a Sequelize instance for SQLite
