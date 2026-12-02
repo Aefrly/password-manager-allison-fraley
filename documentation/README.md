@@ -54,7 +54,7 @@ The server creates or updates `server/password-manager.sqlite` on startup. Exist
 3. Enter a username/email and password in the prompt for that website and choose **Save information**.
 4. On the saved credential card, select **Show password** to reveal the password or **Hide password** to conceal it.
 5. Select **Edit password** to replace the saved password, or **Delete password** to remove the saved username and password for that website.
-6. The browser buttons only select a visual preference; website links open in the browser currently displaying the app.
+6. Use the browser buttons to open official Chrome, Edge, or Firefox download pages in new tabs; these open in the browser currently displaying the app.
 7. Select the website's **Open ...** link to open it in a new tab.
 
 ## Architecture

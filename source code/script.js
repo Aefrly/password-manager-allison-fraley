@@ -6,30 +6,9 @@ const websiteNameInput = document.getElementById("website-name");
 const websiteUrlInput = document.getElementById("website-url");
 const websiteLinks = document.getElementById("website-links");
 const websiteFormStatus = document.getElementById("website-form-status");
-const browserOptions = document.getElementById("browser-options");
-const browserChoiceStatus = document.getElementById("browser-choice-status");
 const credentialPrompts = document.getElementById("credential-prompts");
 const savedCredentials = document.getElementById("saved-credentials");
 const credentialListStatus = document.getElementById("credential-list-status");
-
-browserOptions.addEventListener("click", (event) => {
-    const selectedButton = event.target.closest("button[data-browser]");
-    if (!selectedButton) {
-        return;
-    }
-
-    browserOptions.querySelectorAll("button[data-browser]").forEach((button) => {
-        const isSelected = button === selectedButton;
-        button.setAttribute("aria-pressed", String(isSelected));
-        button.classList.toggle("btn-light", isSelected);
-        button.classList.toggle("text-dark", isSelected);
-        button.classList.toggle("btn-outline-light", !isSelected);
-        button.classList.toggle("text-white", !isSelected);
-    });
-
-    browserChoiceStatus.textContent =
-        `${selectedButton.dataset.browser} selected. Links still open in your current browser.`;
-});
 
 //display website link on the page
 function renderWebsiteLink(website) {
