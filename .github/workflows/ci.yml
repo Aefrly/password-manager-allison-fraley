@@ -18,11 +18,11 @@ jobs:
     steps:
     # Step 1: Get the code
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
     
-    # Step 2: Install Node.js 18
+    # Step 2: Install Node.js
     - name: Setup Node.js
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v6
       with:
         node-version: '20.17'
     
