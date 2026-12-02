@@ -23,6 +23,7 @@ async function migrateCredentialStorage(database = sequelize, credentialModel = 
         return;
     }
 
+    // Ciphertext cannot be read as plaintext; preserve account links, reset missing passwords, and drop legacy columns atomically.
     const transaction = await database.transaction();
     try {
         if (!columns.password) {
@@ -55,6 +56,7 @@ async function migrateCredentialStorage(database = sequelize, credentialModel = 
     }
 }
 
+// Separate app assembly from startup so callers can inject isolated database models.
 function createApp(websiteModel = Website, credentialModel = Credential) {
     const app = express();
     app.use(express.json({ limit: "32kb" }));

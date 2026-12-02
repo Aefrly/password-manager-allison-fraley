@@ -1,8 +1,8 @@
 # OpenSesame
 
-OpenSesame is a locally hosted demo for saving website links and their associated usernames and passwords. Website and credential data is stored in SQLite.
+OpenSesame is a small web application for saving website links and associating each link with one or more usernames and passwords. It runs locally with Node.js or can be deployed as a Render web service. Website and credential records are stored in SQLite.
 
-**Security warning:** Passwords are stored as plaintext in the database, and the API has no authentication. Do not enter real, sensitive, or reused passwords.
+**Security warning:** Passwords are stored as plaintext in the database, and the API has no authentication. Do not enter real, sensitive, or reused passwords. The public Render demo is for demonstration data only.
 
 ## Project status
 
@@ -15,7 +15,7 @@ OpenSesame is a locally hosted demo for saving website links and their associate
 - Save a website name and URL, then open it in a new tab.
 - Save a username and password for a website.
 - See saved usernames and reveal or hide passwords in the browser.
-- Store data locally in a SQLite database.
+- Store website and credential data in a SQLite database.
 
 ## Requirements
 
@@ -41,22 +41,24 @@ OpenSesame is a locally hosted demo for saving website links and their associate
 3. Start the server:
 
    ```sh
-   node server/index.js
+   npm start
    ```
 
 4. Visit [http://127.0.0.1:3000](http://127.0.0.1:3000). Keep the server running while using the app; press `Ctrl+C` in its terminal to stop it.
 
-The server creates or updates `server/password-manager.sqlite` on startup. Existing encrypted credential records keep their usernames but their passwords are cleared during the one-time schema migration; re-enter those passwords using the prompt shown on each affected card. Do not open `source code/index.html` directly from the filesystem; the app needs the server API.
+The server creates or updates `server/password-manager.sqlite` on startup. Existing encrypted credential records keep their usernames and website associations, but their old passwords cannot be decrypted by this plaintext version and are cleared during migration. Re-enter passwords using the prompt shown on each affected card. Do not open `source code/index.html` directly from the filesystem; the app needs the server API.
+
+By default, the server listens on `127.0.0.1:3000`. Set `PORT` to use another port and `HOST` to override the bind address. Render supplies `PORT` automatically; the application binds to `0.0.0.0` when it is present. No encryption-key environment variable is required.
 
 ## Deploy to Render
 
 The Render Blueprint configuration is in `render.yaml`. To deploy or recreate the service:
 
-1. Push the changes to the GitHub branch you want Render to deploy.
-2. In Render, create a Blueprint from this repository, or configure a Web Service with the settings below.
-3. Use `npm_config_build_from_source=true npm ci` as the build command and `npm start` as the start command.
-4. Set `HOST` to `0.0.0.0` if configuring the service manually. Render supplies `PORT`; no encryption-key environment variable is needed.
-5. Once the service is live, open the [production demo](https://password-manager-zdzz.onrender.com).
+1. Connect the GitHub repository to Render and create a Blueprint from `render.yaml`, or configure a Node Web Service manually.
+2. Use `npm_config_build_from_source=true npm ci` as the build command and `npm start` as the start command. The source-build option helps install SQLite's native module in Render's Linux environment.
+3. Render supplies `PORT`; the server binds to `0.0.0.0` when that variable is present. No encryption-key environment variable is needed.
+4. To gate deployments on the workflow, select **After CI Checks Pass** for Render's auto-deploy setting. Confirm that the GitHub Actions check has run and passed for the commit being deployed.
+5. Once live, open the [production demo](https://password-manager-zdzz.onrender.com).
 
 SQLite data on Render's default filesystem is ephemeral and may be lost when the service restarts or is recreated. The app stores passwords as plaintext, so use only non-sensitive demo data.
 
@@ -76,12 +78,13 @@ SQLite data on Render's default filesystem is ephemeral and may be lost when the
 Browser UI
   source code/index.html, styles.css, script.js
           |
-          | fetch (JSON)
+          | api-service.js: fetch (JSON)
           v
 Express server
-  server/index.js, server/api-routes.js
+  server/index.js: app assembly, middleware, static files
+  server/api-routes.js: validation and API handlers
           |
-          | Sequelize models
+          | Sequelize models and associations
           v
 SQLite database
   server/password-manager.sqlite
@@ -98,13 +101,16 @@ SQLite database
 
 ### Design patterns and decisions
 
-- **Layered design:** UI rendering, HTTP calls, request handling, and persistence have separate modules.
-- **API service module:** Network access is kept out of the UI event handlers and shared through `api-service.js`.
-- **Relational model:** Each credential belongs to one website; a website can have multiple credentials.
-- **Local-first storage:** SQLite keeps setup simple and avoids requiring an external database service.
-- **Plaintext credential storage:** Passwords are stored directly in SQLite without encryption or a key. This is only appropriate for non-sensitive demo data.
-- **Same-origin serving:** Express serves both the frontend and API, and the browser uses relative API paths so it works behind a hosted domain as well as locally. The server binds to `127.0.0.1` by default and binds to `0.0.0.0` when a deployment provides `PORT`; `HOST` can override either value.
-- **Safe text rendering:** User-entered names and usernames are rendered as text rather than HTML.
+- **Layered architecture:** The browser UI, HTTP client, Express routes, and database models are separated. This keeps interface changes from being coupled to SQL details and centralizes API validation.
+- **API service module:** `api-service.js` owns `fetch` calls and request formatting. UI event handlers call named operations instead of duplicating endpoint and HTTP logic.
+- **Factory and dependency injection:** `createApiRouter` receives the models it uses, while `createApp` assembles middleware and routes. This makes dependencies explicit and allows the server app to be composed separately from database startup.
+- **Relational association:** A website has many credentials, and each credential belongs to a website. Storing `websiteId` as a foreign key avoids duplicating website details on every credential.
+- **SQLite with Sequelize:** SQLite provides a simple file-backed database without a separate database server; Sequelize supplies model definitions, associations, and query methods.
+- **Middleware pipeline:** Express middleware parses JSON, routes `/api` requests, serves the static UI and images, and handles errors in a consistent order.
+- **Transactional, guarded migration:** Startup checks for legacy encrypted columns before changing the schema. The migration groups related schema changes in a transaction so a failure does not leave a partially migrated credentials table.
+- **Same-origin serving:** Express serves both the frontend and API, and the browser uses relative API paths. This works locally and behind the deployed domain without separate CORS configuration.
+- **Safe text rendering:** User-entered names and usernames are assigned through DOM `textContent` rather than interpreted as HTML.
+- **Plaintext credential storage:** Passwords are stored directly in SQLite without encryption or a key. This matches the demo's current behavior but is not suitable for real credentials.
 
 ## API
 
@@ -119,28 +125,33 @@ Base URL: `/api` on the same origin as the app (locally, `http://127.0.0.1:3000/
 | `PUT` | `/credentials/:id` | Update a credential's username and password. |
 | `DELETE` | `/credentials/:id` | Delete a credential's username and password. |
 
-The API has no authentication, and passwords are stored as plaintext. **Do not use the Render deployment with real or sensitive credentials.** It is an unauthenticated public demo; implementing and reviewing authentication and transport security is required before using it for private data. Render's local filesystem is also ephemeral by default, so data may not persist across restarts or redeploys.
+The API has no authentication, and passwords are stored as plaintext. **Do not use the Render deployment with real or sensitive credentials.** It is an unauthenticated public demo; authentication, authorization, encrypted credential storage, and a durable database are necessary before considering private data. Render's local filesystem is ephemeral by default, so data may not persist across restarts or redeploys.
 
 ## Tests
 
-Run the unit, API integration, and database migration tests from the repository root:
+Run the current automated tests from the repository root:
 
 ```sh
 npm test
 ```
 
-The integration and migration tests use an in-memory SQLite database and do not modify the app's local or deployed database. See the [troubleshooting guide](./TROUBLESHOOTING.md) for test and deployment diagnostics.
+The remaining suite covers the browser API-service module, including successful requests, validation failures, and server errors. HTTP integration and database-migration suites are not currently included.
 
 ## Troubleshooting
 
-For detailed steps to diagnose test failures, API errors, SQLite issues, and Render deployment problems, see the [troubleshooting guide](./TROUBLESHOOTING.md).
-
-| Problem | What to check |
+| Problem | Likely cause and resolution |
 | --- | --- |
-| Page loads but data does not | Make sure the server is running and open the page from that server (not a `file://` URL). Check the browser console and server terminal. |
-| Port is already in use | Stop the other process using the selected port or set `PORT` to an available port. |
-| Dependency or SQLite install fails | Use Node.js 20.17.0 or later and run `npm ci`. If a native prebuilt package is unavailable, install your platform's compiler/build tools. |
-| Bootstrap styling is missing | The Bootstrap stylesheet comes from jsDelivr; check network access. The project's own `styles.css` is served locally. |
+| `npm` is blocked in PowerShell | PowerShell may select the restricted `npm.ps1` script. Run `npm.cmd ci`, `npm.cmd start`, or `npm.cmd test` instead. |
+| Install reports an unsupported Node version | Install Node.js 20.17.0 or later, then check `node --version`. The CI workflow also uses Node 20.17. |
+| `npm ci` fails while installing SQLite | Confirm Node is supported and that the lockfile is present. On Render, use the configured build command `npm_config_build_from_source=true npm ci`; on a local machine, install the platform's native build tools if npm cannot use a compatible prebuilt SQLite module. |
+| The server exits or says the port is in use | Choose a free port by setting `PORT` (PowerShell: `$env:PORT=3001`; POSIX shell: `PORT=3001 npm start`) and restart. On Render, leave `PORT` to Render; the server reads it automatically. |
+| Page appears but websites or credentials do not load | Start the app with `npm start` and open the URL printed by the server, not the HTML file directly. Check the browser developer console and the server terminal for `/api/websites` or `/api/credentials` errors. |
+| Saved information disappears after a local reset | Local data is stored in `server/password-manager.sqlite`. Do not delete that file if you want to keep its data. |
+| Existing password is blank after upgrading from encrypted storage | This is expected: the old ciphertext cannot be read by the plaintext version. The username and website association are retained; re-enter the password on its credential card. |
+| Render data disappears after restart or redeploy | Render's default filesystem is ephemeral. Configure persistent storage or an external database for durable data; the current demo does not do this automatically. |
+| Render says no port was found | Use `npm start` as the start command and ensure the service listens on Render's `PORT`. The app uses `0.0.0.0` when `PORT` is present. |
+| Render deploys before CI passes, or does not deploy | Set auto-deploy to **After CI Checks Pass** in Render. Check the GitHub Actions workflow for the exact commit and make sure it completed successfully. |
+| Bootstrap styles are missing | Bootstrap is loaded from jsDelivr. Check internet access and the browser console; the project's own `styles.css` is served by the app. |
 
 ## Known limitations
 
@@ -152,9 +163,8 @@ For detailed steps to diagnose test failures, API errors, SQLite issues, and Ren
 
 ## Possible future enhancements
 
-- Add authentication and protect credential endpoints.
-- Add password encryption and secure key management before storing real credentials.
+- Add authentication and authorization for the API.
+- Replace plaintext storage with a reviewed encryption and key-management design before storing real credentials.
+- Use a durable managed database for hosted deployments.
 - Add edit and delete operations for websites.
-- Make the API URL configurable and add backend/browser integration tests.
-- Capture and document the running UI using non-sensitive sample data.
-- Revisit deployment only after designing a secure multi-user and transport-security model.
+- Add HTTP integration and migration tests.
