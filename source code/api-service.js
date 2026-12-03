@@ -3,7 +3,7 @@
 const API_BASE_URL = "/api";
 
 // fetches saved websites from the API
-async function Websites() {
+async function fetchWebsites() {
     try {
         //using GET request 
         const response = await fetch(`${API_BASE_URL}/websites`);
